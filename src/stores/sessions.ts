@@ -17,6 +17,7 @@ export const useSessionsStore = defineStore('sessions', () => {
   let initialized = false
   const inputQueues = new Map<string, Promise<void>>()
   const pendingStates = new Map<string, SessionStateEvent>()
+  const retiredSessionIds = new Set<string>()
 
   function updateSession(session: TerminalSession) {
     const index = sessions.value.findIndex((item) => item.sessionId === session.sessionId)
@@ -30,6 +31,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     initialized = true
     const [outputListener, stateListener] = await Promise.all([
       listen<SessionOutputEvent>('session-output', (event) => {
+        if (retiredSessionIds.has(event.payload.sessionId)) return
         const item: LogChunk = { ...event.payload, sequence: ++sequence }
         const previous = logs.value[item.sessionId] ?? []
         const next = [...previous, item].slice(-MAX_LOG_CHUNKS)
@@ -45,6 +47,7 @@ export const useSessionsStore = defineStore('sessions', () => {
         }
       }),
       listen<SessionStateEvent>('session-state', (event) => {
+        if (retiredSessionIds.has(event.payload.sessionId)) return
         const current = sessions.value.find((item) => item.sessionId === event.payload.sessionId)
         if (!current) {
           pendingStates.set(event.payload.sessionId, event.payload)
@@ -107,18 +110,39 @@ export const useSessionsStore = defineStore('sessions', () => {
     await nimboApi.resizeTerminal(sessionId, rows, cols)
   }
 
+  function replaceSession(previousSessionId: string, session: TerminalSession) {
+    const pending = pendingStates.get(session.sessionId)
+    pendingStates.delete(session.sessionId)
+    const resolved = pending
+      ? { ...session, status: pending.status, exitCode: pending.exitCode }
+      : session
+    if (previousSessionId !== session.sessionId) {
+      retiredSessionIds.add(previousSessionId)
+      pendingStates.delete(previousSessionId)
+      const previousLogs = logs.value[previousSessionId] ?? []
+      const carriedLogs = previousLogs.map((chunk) => ({ ...chunk, sessionId: session.sessionId }))
+      sessions.value = sessions.value.filter((item) =>
+        item.sessionId !== previousSessionId
+          && (item.projectId !== session.projectId || item.commandId !== session.commandId),
+      )
+      const nextLogs = { ...logs.value }
+      delete nextLogs[previousSessionId]
+      nextLogs[session.sessionId] = [...carriedLogs, ...(nextLogs[session.sessionId] ?? [])]
+      logs.value = nextLogs
+    }
+    updateSession(resolved)
+  }
+
   async function stop(sessionId: string) {
     error.value = null
-    await nimboApi.stopSession(sessionId)
+    const session = await nimboApi.stopSession(sessionId)
+    replaceSession(sessionId, session)
   }
 
   async function reload(sessionId: string) {
     error.value = null
     const session = await nimboApi.reloadSession(sessionId)
-    const pending = pendingStates.get(session.sessionId)
-    pendingStates.delete(session.sessionId)
-    if (pending) updateSession({ ...session, status: pending.status, exitCode: pending.exitCode })
-    else if (!sessions.value.some((item) => item.sessionId === session.sessionId)) updateSession(session)
+    replaceSession(sessionId, session)
   }
 
   function clear(sessionId: string) {
@@ -140,6 +164,7 @@ export const useSessionsStore = defineStore('sessions', () => {
   function dispose() {
     unlisten.value.forEach((disposeListener) => disposeListener())
     unlisten.value = []
+    retiredSessionIds.clear()
     initialized = false
   }
 

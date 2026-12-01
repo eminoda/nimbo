@@ -8,6 +8,7 @@ import vscodeIcon from '@/assets/editors/vscode.png'
 import { useProjectReorder } from '@/composables/useProjectReorder'
 import type { EditorId, InstalledEditor } from '@/types/editor'
 import type { ProjectBookmark } from '@/types/project'
+import { formatProjectLabel, isDenseProjectLabel, isSingleLineCjkLabel } from '@/utils/projectLabel'
 
 const { projects, selectedProjectId, runningProjectIds } = defineProps<{
   projects: ProjectBookmark[]
@@ -25,7 +26,7 @@ const emit = defineEmits<{
   openSettings: []
 }>()
 
-const { draggingProjectId, dragOverProjectId, dropPosition, startDrag, moveDrag, endDrag, cancelDrag, handleClick } =
+const { draggingProjectId, pressedProjectId, dropPosition, tileStyle, startDrag, moveDrag, endDrag, cancelDrag, handleClick } =
   useProjectReorder(() => projects, (projectOrder) => emit('reorder', projectOrder))
 
 const contextMenu = shallowRef<{ projectId: string; x: number; y: number }>()
@@ -144,13 +145,12 @@ onBeforeUnmount(() => {
         class="project-tile"
         :class="{
           active: project.id === selectedProjectId,
+          pressed: project.id === pressedProjectId,
           dragging: project.id === draggingProjectId,
-          'drop-target': project.id === dragOverProjectId && project.id !== draggingProjectId,
-          'drop-before': project.id === dropPosition?.projectId && dropPosition?.side === 'before',
-          'drop-after': project.id === dropPosition?.projectId && dropPosition?.side === 'after',
+          'dragging-slot': project.id === draggingProjectId && dropPosition !== undefined,
           reorderable: projects.length > 1,
         }"
-        :style="{ '--tile-color': project.iconColor || `hsl(${(index * 51 + 218) % 360} 38% 59%)` }"
+        :style="{ '--tile-color': project.iconColor || `hsl(${(index * 51 + 218) % 360} 38% 59%)`, ...tileStyle(project.id, index) }"
         type="button"
         :data-project-id="project.id"
         :aria-label="project.name"
@@ -164,7 +164,7 @@ onBeforeUnmount(() => {
         @contextmenu.prevent.stop="openContextMenu($event, project.id)"
       >
         <img v-if="project.iconDataUrl" class="project-tile-image" :src="project.iconDataUrl" alt="" />
-        <span v-else>{{ Array.from(project.initials || project.name).slice(0, 4).join('').toUpperCase() }}</span>
+        <span v-else class="project-tile-label" :class="{ dense: isDenseProjectLabel(formatProjectLabel(project.initials || project.name)), 'single-line-cjk': isSingleLineCjkLabel(formatProjectLabel(project.initials || project.name)) }">{{ formatProjectLabel(project.initials || project.name) }}</span>
         <span v-if="runningProjectIds.includes(project.id)" class="project-dot" />
       </button>
     </nav>

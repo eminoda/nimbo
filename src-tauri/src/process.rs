@@ -13,6 +13,12 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager};
 
+#[cfg(windows)]
+use std::process::Command;
+
+#[cfg(windows)]
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+
 pub struct AppState {
     pub settings: Mutex<crate::models::NimboSettings>,
     pub sessions: Mutex<HashMap<String, ManagedSession>>,
@@ -21,6 +27,8 @@ pub struct AppState {
 pub struct ManagedSession {
     pub session: TerminalSession,
     killer: Option<Box<dyn ChildKiller + Send + Sync>>,
+    #[cfg(windows)]
+    process_job: Option<OwnedHandle>,
     writer: Box<dyn Write + Send>,
     master: Box<dyn portable_pty::MasterPty + Send>,
     prompt_sequence: Arc<AtomicU64>,
@@ -64,6 +72,151 @@ fn live(status: &SessionStatus) -> bool {
     !matches!(status, SessionStatus::Exited | SessionStatus::Failed)
 }
 
+fn terminate_process_tree(pid: u32) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let windows_dir = std::env::var_os("WINDIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Windows"));
+        let system_dir = windows_dir.join("System32");
+        let pid_arg = pid.to_string();
+        let output = Command::new(system_dir.join("taskkill.exe"))
+            .args(["/PID", &pid_arg, "/T", "/F"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|error| format!("无法终止终端进程树：{error}"))?;
+        if output.status.success() {
+            return Ok(());
+        }
+
+        // taskkill reports an error if the shell exited between the graceful
+        // interrupt and escalation. Treat that as success only when tasklist
+        // confirms the original session process is already gone.
+        let process_list = Command::new(system_dir.join("tasklist.exe"))
+            .args(["/FI", &format!("PID eq {pid}"), "/NH"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|error| format!("无法确认终端进程状态：{error}"))?;
+        let pid_text = pid.to_string();
+        let process_exists = String::from_utf8_lossy(&process_list.stdout)
+            .split_whitespace()
+            .any(|field| field == pid_text);
+        if process_list.status.success() && !process_exists {
+            return Ok(());
+        }
+
+        let detail = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        Err(if detail.is_empty() {
+            format!("无法终止终端进程树（PID {pid}）")
+        } else {
+            format!("无法终止终端进程树（PID {pid}）：{detail}")
+        })
+    }
+
+    #[cfg(unix)]
+    {
+        let process_group = -(pid as libc::pid_t);
+        let result = unsafe { libc::kill(process_group, libc::SIGKILL) };
+        if result == 0 {
+            return Ok(());
+        }
+        let error = std::io::Error::last_os_error();
+        if error.raw_os_error() == Some(libc::ESRCH) {
+            Ok(())
+        } else {
+            Err(format!("无法终止终端进程组（PID {pid}）：{error}"))
+        }
+    }
+}
+
+#[cfg(windows)]
+fn assign_process_job(pid: u32) -> Option<OwnedHandle> {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, HANDLE},
+        System::{
+            JobObjects::{
+                AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+                JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+                SetInformationJobObject,
+            },
+            Threading::{OpenProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE},
+        },
+    };
+
+    unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() {
+            return None;
+        }
+
+        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        let configured = SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        );
+        if configured == 0 {
+            let _ = CloseHandle(job);
+            return None;
+        }
+
+        let process = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, pid);
+        if process.is_null() {
+            let _ = CloseHandle(job);
+            return None;
+        }
+        let assigned = AssignProcessToJobObject(job, process) != 0;
+        let _ = CloseHandle(process);
+        if !assigned {
+            let _ = CloseHandle(job);
+            return None;
+        }
+
+        Some(OwnedHandle::from_raw_handle(job as HANDLE))
+    }
+}
+
+fn terminate_managed_tree(managed: &mut ManagedSession) -> Result<(), String> {
+    #[cfg(windows)]
+    if let Some(job) = managed.process_job.take() {
+        use windows_sys::Win32::{Foundation::HANDLE, System::JobObjects::TerminateJobObject};
+
+        unsafe {
+            let _ = TerminateJobObject(job.as_raw_handle() as HANDLE, 1);
+        }
+        // The job is configured with KILL_ON_JOB_CLOSE, so closing its handle
+        // also kills children that outlived their parent command process.
+        drop(job);
+        managed.killer = None;
+        return Ok(());
+    }
+
+    if let Some(pid) = managed.session.pid {
+        if let Err(error) = terminate_process_tree(pid) {
+            if let Some(killer) = managed.killer.as_mut() {
+                let _ = killer.kill();
+                managed.killer = None;
+            }
+            return Err(error);
+        }
+        managed.killer = None;
+        Ok(())
+    } else if let Some(killer) = managed.killer.as_mut() {
+        killer
+            .kill()
+            .map_err(|error| format!("无法终止终端进程：{error}"))?;
+        managed.killer = None;
+        Ok(())
+    } else {
+        Ok(())
+    }
+}
+
 pub fn list_sessions(state: &AppState) -> Vec<TerminalSession> {
     state
         .sessions
@@ -80,9 +233,8 @@ pub fn list_sessions(state: &AppState) -> Vec<TerminalSession> {
 pub fn stop_all(app: &AppHandle, state: &AppState) {
     if let Ok(mut sessions) = state.sessions.lock() {
         for managed in sessions.values_mut() {
-            if let Some(killer) = managed.killer.as_mut() {
-                let _ = killer.kill();
-                managed.killer = None;
+            if let Err(error) = terminate_managed_tree(managed) {
+                eprintln!("Failed to stop terminal process tree: {error}");
             }
         }
     }
@@ -93,8 +245,8 @@ pub fn close_project_sessions(state: &AppState, project_id: &str) {
     if let Ok(mut sessions) = state.sessions.lock() {
         sessions.retain(|_, managed| {
             if managed.session.project_id == project_id {
-                if let Some(killer) = managed.killer.as_mut() {
-                    let _ = killer.kill();
+                if let Err(error) = terminate_managed_tree(managed) {
+                    eprintln!("Failed to stop terminal process tree: {error}");
                 }
                 false
             } else {
@@ -113,8 +265,8 @@ pub fn close_removed_command_sessions(state: &AppState, project: &ProjectBookmar
                     .iter()
                     .any(|command| command.id == managed.session.command_id);
             if removed {
-                if let Some(killer) = managed.killer.as_mut() {
-                    let _ = killer.kill();
+                if let Err(error) = terminate_managed_tree(managed) {
+                    eprintln!("Failed to stop terminal process tree: {error}");
                 }
             }
             !removed
@@ -185,6 +337,14 @@ pub fn open(
         .map_err(|error| format!("启动终端失败：{error}"))?;
     let pid = child.process_id();
     let killer = child.clone_killer();
+    #[cfg(windows)]
+    let process_job = pid.and_then(assign_process_job);
+    #[cfg(windows)]
+    if pid.is_some() && process_job.is_none() {
+        eprintln!(
+            "Could not assign terminal process to a Windows job; taskkill will be used as fallback."
+        );
+    }
     let reader = pair
         .master
         .try_clone_reader()
@@ -209,6 +369,8 @@ pub fn open(
         ManagedSession {
             session: session.clone(),
             killer: Some(killer),
+            #[cfg(windows)]
+            process_job,
             writer,
             master: pair.master,
             prompt_sequence: prompt_sequence.clone(),
@@ -344,8 +506,69 @@ pub fn resize(state: &AppState, session_id: &str, rows: u16, cols: u16) -> Resul
         .map_err(|error| format!("调整终端尺寸失败：{error}"))
 }
 
-pub async fn stop(app: &AppHandle, state: &AppState, session_id: &str) -> Result<(), String> {
-    write(app, state, session_id, &[3])
+async fn terminate_session(
+    app: &AppHandle,
+    state: &AppState,
+    session_id: &str,
+) -> Result<(), String> {
+    let (prompt_sequence, initial_status) = {
+        let sessions = state.sessions.lock().map_err(|_| "会话状态不可用")?;
+        let managed = sessions.get(session_id).ok_or("找不到该会话")?;
+        (
+            managed.prompt_sequence.clone(),
+            managed.session.status.clone(),
+        )
+    };
+
+    let starting_prompt = prompt_sequence.load(Ordering::Relaxed);
+    let command_is_active = matches!(
+        initial_status,
+        SessionStatus::Starting | SessionStatus::Running | SessionStatus::Stopping
+    );
+    if command_is_active {
+        // Allow the command a brief graceful shutdown window, then terminate
+        // the session job regardless of whether the shell prompt returned.
+        let _ = write(app, state, session_id, &[3]);
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(1);
+        loop {
+            let status = {
+                let sessions = state.sessions.lock().map_err(|_| "会话状态不可用")?;
+                sessions
+                    .get(session_id)
+                    .map(|managed| managed.session.status.clone())
+                    .ok_or("终端会话已关闭")?
+            };
+            if prompt_sequence.load(Ordering::Relaxed) != starting_prompt
+                && status == SessionStatus::Ready
+            {
+                break;
+            }
+            if matches!(status, SessionStatus::Exited | SessionStatus::Failed) {
+                break;
+            }
+            if tokio::time::Instant::now() >= deadline {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+    }
+
+    let mut sessions = state.sessions.lock().map_err(|_| "会话状态不可用")?;
+    let managed = sessions.get_mut(session_id).ok_or("找不到该会话")?;
+    terminate_managed_tree(managed)?;
+    sessions.remove(session_id);
+    Ok(())
+}
+
+pub async fn stop(
+    app: &AppHandle,
+    state: &AppState,
+    session_id: &str,
+    project: ProjectBookmark,
+    command: CommandPreset,
+) -> Result<TerminalSession, String> {
+    terminate_session(app, state, session_id).await?;
+    open(app.clone(), state, project, command)
 }
 
 pub fn start_command(
@@ -375,24 +598,15 @@ pub async fn restart_command(
     app: AppHandle,
     state: &AppState,
     session_id: &str,
+    project: ProjectBookmark,
     command: &CommandPreset,
-) -> Result<(), String> {
-    let prompt_sequence = {
-        let sessions = state.sessions.lock().map_err(|_| "会话状态不可用")?;
-        sessions
-            .get(session_id)
-            .ok_or("找不到该会话")?
-            .prompt_sequence
-            .clone()
-    };
-    let starting_prompt = prompt_sequence.load(Ordering::Relaxed);
-    stop(&app, state, session_id).await?;
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
-    while prompt_sequence.load(Ordering::Relaxed) == starting_prompt {
-        if tokio::time::Instant::now() >= deadline {
-            return Err("等待当前命令停止超时，请检查终端后再试".into());
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
-    }
-    start_command(&app, state, session_id, command)
+) -> Result<TerminalSession, String> {
+    terminate_session(&app, state, session_id).await?;
+    let active_session = open(app.clone(), state, project, command.clone())?;
+    start_command(&app, state, &active_session.session_id, command)?;
+    let sessions = state.sessions.lock().map_err(|_| "会话状态不可用")?;
+    sessions
+        .get(&active_session.session_id)
+        .map(|managed| managed.session.clone())
+        .ok_or_else(|| "找不到该会话".into())
 }

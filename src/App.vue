@@ -13,6 +13,7 @@ import BranchSwitcher from '@/components/BranchSwitcher.vue'
 import SettingsPanel from '@/components/SettingsPanel.vue'
 import TerminalPane from '@/components/TerminalPane.vue'
 import { useProjectReorder } from '@/composables/useProjectReorder'
+import { formatProjectLabel, isDenseProjectLabel, isSingleLineCjkLabel } from '@/utils/projectLabel'
 import { useProjectsStore } from '@/stores/projects'
 import { useSessionsStore } from '@/stores/sessions'
 import { nimboApi } from '@/services/tauri'
@@ -231,8 +232,9 @@ async function reorderProjects(projectOrder: string[]) {
 
 const {
   draggingProjectId: compactDraggingProjectId,
-  dragOverProjectId: compactDragOverProjectId,
+  pressedProjectId: compactPressedProjectId,
   dropPosition: compactDropPosition,
+  tileStyle: compactTileStyle,
   startDrag: startCompactDrag,
   moveDrag: moveCompactDrag,
   endDrag: endCompactDrag,
@@ -340,13 +342,12 @@ async function exitCompactMode() {
           class="project-tile"
           :class="{
             active: item.id === project?.id,
+            pressed: item.id === compactPressedProjectId,
             dragging: item.id === compactDraggingProjectId,
-            'drop-target': item.id === compactDragOverProjectId && item.id !== compactDraggingProjectId,
-            'drop-before': item.id === compactDropPosition?.projectId && compactDropPosition?.side === 'before',
-            'drop-after': item.id === compactDropPosition?.projectId && compactDropPosition?.side === 'after',
+            'dragging-slot': item.id === compactDraggingProjectId && compactDropPosition !== undefined,
             reorderable: projectsStore.projects.length > 1,
           }"
-          :style="{ '--tile-color': item.iconColor || `hsl(${(index * 51 + 218) % 360} 38% 59%)` }"
+          :style="{ '--tile-color': item.iconColor || `hsl(${(index * 51 + 218) % 360} 38% 59%)`, ...compactTileStyle(item.id, index) }"
           type="button"
           :data-project-id="item.id"
           :aria-label="item.name"
@@ -360,7 +361,7 @@ async function exitCompactMode() {
           @click="selectCompactProject($event, item.id)"
         >
           <img v-if="item.iconDataUrl" class="project-tile-image" :src="item.iconDataUrl" alt="" />
-          <span v-else>{{ Array.from(item.initials || item.name).slice(0, 4).join('').toUpperCase() }}</span>
+          <span v-else class="project-tile-label" :class="{ dense: isDenseProjectLabel(formatProjectLabel(item.initials || item.name)), 'single-line-cjk': isSingleLineCjkLabel(formatProjectLabel(item.initials || item.name)) }">{{ formatProjectLabel(item.initials || item.name) }}</span>
           <span v-if="runningProjectIds.includes(item.id)" class="project-dot" />
         </button>
       </nav>

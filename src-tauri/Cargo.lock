@@ -2246,6 +2246,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 name = "nimbo-terminal"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "portable-pty",
  "serde",
  "serde_json",
@@ -2257,6 +2258,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

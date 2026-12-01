@@ -13,7 +13,7 @@ const emit = defineEmits<{ start: []; stop: []; reload: []; clear: [] }>()
         <CirclePlay class="action-icon-start" :size="16" />
         <span>启动</span>
       </button>
-      <button class="toolbar-button" type="button" :disabled="status !== 'running' && status !== 'starting'" @click="emit('stop')">
+      <button class="toolbar-button" type="button" :disabled="status === 'stopped' || status === 'stopping'" @click="emit('stop')">
         <Square class="action-icon-stop" :size="15" />
         <span>停止</span>
       </button>

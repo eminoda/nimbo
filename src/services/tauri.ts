@@ -34,7 +34,7 @@ export const nimboApi = {
     invoke<void>('write_terminal', { sessionId, data }),
   resizeTerminal: (sessionId: string, rows: number, cols: number) =>
     invoke<void>('resize_terminal', { sessionId, rows, cols }),
-  stopSession: (sessionId: string) => invoke<void>('stop_session', { sessionId }),
+  stopSession: (sessionId: string) => invoke<TerminalSession>('stop_session', { sessionId }),
   reloadSession: (sessionId: string) =>
     invoke<TerminalSession>('reload_session', { sessionId }),
 }

@@ -2,8 +2,8 @@ use crate::{
     editors::{self, EditorId, InstalledEditor},
     git::{self, GitBranchInfo},
     models::{
-        NimboSettings, PackageScript, PackageScripts, ProjectBookmark, SessionStatus,
-        TerminalSession,
+        CommandPreset, NimboSettings, PackageScript, PackageScripts, ProjectBookmark,
+        SessionStatus, TerminalSession,
     },
     process::{self, AppState},
     storage,
@@ -255,8 +255,25 @@ pub fn save_project(
         .find(|item| item.id == project.id)
         .map(|item| item.name.as_str());
     let new_name_length = project.name.trim().chars().count();
-    if previous_name != Some(project.name.as_str()) && !(1..=4).contains(&new_name_length) {
-        return Err("项目名称需为 1–4 个字符".into());
+    if previous_name != Some(project.name.as_str()) && !(2..=16).contains(&new_name_length) {
+        return Err("项目名称需为 2–16 个字符".into());
+    }
+    let previous_initials = settings
+        .projects
+        .iter()
+        .find(|item| item.id == project.id)
+        .and_then(|item| item.initials.as_deref());
+    if let Some(initials) = project
+        .initials
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        let initials_length = initials.chars().count();
+        let keeps_legacy_initials = previous_initials == Some(initials) && initials_length < 2;
+        if !(2..=12).contains(&initials_length) && !keeps_legacy_initials {
+            return Err("侧栏名称需为 2–12 个字符".into());
+        }
     }
     let mut next = settings.clone();
     if let Some(existing) = next.projects.iter_mut().find(|item| item.id == project.id) {
@@ -428,6 +445,22 @@ fn find_project_command(
     Ok((project, command))
 }
 
+fn find_session_project_command(
+    state: &AppState,
+    session_id: &str,
+) -> Result<(ProjectBookmark, CommandPreset), String> {
+    let (project_id, command_id) = {
+        let sessions = state.sessions.lock().map_err(|_| "会话状态不可用")?;
+        let session = sessions
+            .get(session_id)
+            .map(|managed| &managed.session)
+            .ok_or("找不到该会话")?;
+        (session.project_id.clone(), session.command_id.clone())
+    };
+    let settings = state.settings.lock().map_err(|_| "配置不可用")?;
+    find_project_command(&settings, &project_id, &command_id)
+}
+
 #[tauri::command]
 pub fn start_command(
     app: AppHandle,
@@ -483,9 +516,9 @@ pub async fn stop_session(
     app: AppHandle,
     state: State<'_, AppState>,
     session_id: String,
-) -> Result<(), String> {
-    process::stop(&app, &state, &session_id).await?;
-    Ok(())
+) -> Result<TerminalSession, String> {
+    let (project, command) = find_session_project_command(&state, &session_id)?;
+    process::stop(&app, &state, &session_id, project, command).await
 }
 
 #[tauri::command]
@@ -494,21 +527,6 @@ pub async fn reload_session(
     state: State<'_, AppState>,
     session_id: String,
 ) -> Result<TerminalSession, String> {
-    let current = {
-        let sessions = state.sessions.lock().map_err(|_| "会话状态不可用")?;
-        sessions
-            .get(&session_id)
-            .map(|managed| managed.session.clone())
-    };
-    let Some(current) = current else {
-        return Err("找不到该会话".into());
-    };
-    let (_, command) = {
-        let settings = state.settings.lock().map_err(|_| "配置不可用")?;
-        find_project_command(&settings, &current.project_id, &current.command_id)?
-    };
-    process::restart_command(app, &state, &session_id, &command).await?;
-    let mut restarted = current;
-    restarted.status = SessionStatus::Running;
-    Ok(restarted)
+    let (project, command) = find_session_project_command(&state, &session_id)?;
+    process::restart_command(app, &state, &session_id, project, &command).await
 }
