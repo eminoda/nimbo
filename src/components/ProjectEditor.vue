@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { FolderOpen, ImagePlus, Palette, X } from '@lucide/vue'
+import { FolderOpen, ImagePlus, X } from '@lucide/vue'
 import { open } from '@tauri-apps/plugin-dialog'
 import type { ProjectBookmark } from '@/types/project'
-import { formatProjectLabel, isDenseProjectLabel, isSingleLineCjkLabel } from '@/utils/projectLabel'
+import { formatProjectLabel, projectLabelLineStyle, splitProjectLabelLines } from '@/utils/projectLabel'
 
 const props = defineProps<{ project?: ProjectBookmark }>()
 const emit = defineEmits<{ save: [project: ProjectBookmark]; cancel: [] }>()
@@ -22,33 +22,25 @@ const nameMaxLength = computed(() => {
     : 16
 })
 const previewLabel = computed(() => formatProjectLabel(initials.value || name.value) || '项目')
+const previewLabelLines = computed(() => splitProjectLabelLines(previewLabel.value))
 const maxImageSize = 2 * 1024 * 1024
 const colorPalettes = [
   {
     id: 'common', name: '常用', colors: [
-      { value: '#c94e5a', name: '珊瑚红' }, { value: '#c04f35', name: '橘红' },
-      { value: '#b5771f', name: '琥珀' }, { value: '#778c27', name: '橄榄绿' },
-      { value: '#31834a', name: '森林绿' }, { value: '#147d70', name: '青绿' },
-      { value: '#207d9c', name: '湖蓝' }, { value: '#3469c8', name: '蓝色' },
-      { value: '#6658b8', name: '紫罗兰' }, { value: '#a8407a', name: '玫红' },
+      { value: '#c74750', name: '赤红' }, { value: '#d55237', name: '朱红' },
+      { value: '#c96a21', name: '橙色' }, { value: '#b78316', name: '琥珀黄' },
+      { value: '#899329', name: '黄绿' }, { value: '#3f854a', name: '绿色' },
+      { value: '#16877f', name: '青色' }, { value: '#197f9f', name: '青蓝' },
+      { value: '#3569c6', name: '蓝色' }, { value: '#7050ad', name: '紫色' },
     ],
   },
   {
     id: 'dopamine', name: '多巴胺', colors: [
-      { value: '#c9364d', name: '热情红' }, { value: '#c84024', name: '活力橙' },
-      { value: '#aa6600', name: '明亮金' }, { value: '#768c00', name: '青柠绿' },
-      { value: '#168752', name: '跃动绿' }, { value: '#087f73', name: '薄荷青' },
-      { value: '#087c9d', name: '电光蓝' }, { value: '#2761c7', name: '亮蓝' },
-      { value: '#7651cf', name: '梦幻紫' }, { value: '#ad3290', name: '糖果粉' },
-    ],
-  },
-  {
-    id: 'morandi', name: '莫兰迪', colors: [
-      { value: '#7e5961', name: '灰玫瑰' }, { value: '#8c6254', name: '烟熏陶土' },
-      { value: '#8a744c', name: '沙褐' }, { value: '#727a4c', name: '鼠尾草' },
-      { value: '#55755f', name: '灰绿' }, { value: '#4e7473', name: '雾青' },
-      { value: '#55727f', name: '石板蓝' }, { value: '#576887', name: '灰蓝' },
-      { value: '#686486', name: '灰紫' }, { value: '#7c5f79', name: '藕紫' },
+      { value: '#ff1744', name: '荧光红' }, { value: '#ff3d00', name: '荧光橙红' },
+      { value: '#ff9100', name: '荧光橙' }, { value: '#ffc400', name: '荧光黄' },
+      { value: '#c6ff00', name: '荧光黄绿' }, { value: '#00e676', name: '荧光绿' },
+      { value: '#00e5ff', name: '荧光青' }, { value: '#00b8d4', name: '荧光青蓝' },
+      { value: '#2979ff', name: '荧光蓝' }, { value: '#d500f9', name: '荧光紫' },
     ],
   },
 ] as const
@@ -56,36 +48,29 @@ type ColorPaletteId = typeof colorPalettes[number]['id']
 const initialPalette = colorPalettes.find((palette) => palette.colors.some((color) => color.value === iconColor.value.toLowerCase()))
 const activeColorPalette = shallowRef<ColorPaletteId>(initialPalette?.id ?? 'common')
 const selectedColorPalette = computed(() => colorPalettes.find((palette) => palette.id === activeColorPalette.value) ?? colorPalettes[0])
-const showRgbPanel = shallowRef(false)
-const rgbChannelOptions = [{ key: 'r', label: 'R' }, { key: 'g', label: 'G' }, { key: 'b', label: 'B' }] as const
-const rgbChannels = computed(() => {
-  const hex = (iconColor.value || '#536d9e').replace('#', '')
-  const value = Number.parseInt(hex, 16)
-  return { r: (value >> 16) & 255, g: (value >> 8) & 255, b: value & 255 }
-})
-
-function setRgbChannel(channel: 'r' | 'g' | 'b', event: Event) {
-  const input = event.target as HTMLInputElement
-  const next = { ...rgbChannels.value, [channel]: Math.max(0, Math.min(255, Number(input.value) || 0)) }
-  iconColor.value = `#${[next.r, next.g, next.b].map((value) => value.toString(16).padStart(2, '0')).join('')}`
-}
-
-function handleColorInput(event: Event) {
-  iconColor.value = (event.target as HTMLInputElement).value
-}
+const randomColorHistory = new Set<string>(iconColor.value ? [iconColor.value.toLowerCase()] : [])
 
 function randomizeColor() {
-  const palette = colorPalettes.find((item) => item.id === activeColorPalette.value) ?? colorPalettes[0]
-  const choices = palette.colors.filter((color) => color.value !== iconColor.value.toLowerCase())
-  const random = new Uint32Array(1)
-  crypto.getRandomValues(random)
-  const limit = Math.floor(0x1_0000_0000 / choices.length) * choices.length
-  let value = random[0]
-  while (value >= limit) {
-    crypto.getRandomValues(random)
-    value = random[0]
+  const channels = new Uint8Array(3)
+  const linearize = (channel: number) => {
+    const value = channel / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
   }
-  iconColor.value = choices[value % choices.length].value
+
+  while (true) {
+    crypto.getRandomValues(channels)
+    const [red, green, blue] = channels
+    const chroma = Math.max(red, green, blue) - Math.min(red, green, blue)
+    const luminance = 0.2126 * linearize(red) + 0.7152 * linearize(green) + 0.0722 * linearize(blue)
+    const contrastWithWhite = 1.05 / (luminance + 0.05)
+    if (chroma < 90 || contrastWithWhite < 4.5) continue
+
+    const color = `#${Array.from(channels, (channel) => channel.toString(16).padStart(2, '0')).join('')}`
+    if (color === iconColor.value.toLowerCase() || randomColorHistory.has(color)) continue
+    randomColorHistory.add(color)
+    iconColor.value = color
+    return
+  }
 }
 
 async function chooseDirectory() {
@@ -189,14 +174,15 @@ function save() {
         <div class="project-icon-picker">
           <div class="project-icon-preview" :style="{ backgroundColor: iconColor || '#536d9e' }" aria-label="项目图标预览">
             <img v-if="iconDataUrl" :src="iconDataUrl" alt="项目图片预览" />
-            <span v-else class="project-tile-label" :class="{ dense: isDenseProjectLabel(previewLabel), 'single-line-cjk': isSingleLineCjkLabel(previewLabel) }">{{ previewLabel }}</span>
+            <span v-else class="project-tile-label">
+              <span v-for="(line, lineIndex) in previewLabelLines" :key="lineIndex" class="project-tile-label-line" :style="projectLabelLineStyle(line, 40, 9)">{{ line }}</span>
+            </span>
           </div>
           <button class="secondary-button" type="button" @click="chooseImage"><ImagePlus :size="16" />选择图片</button>
           <button v-if="iconDataUrl" class="secondary-button remove-icon-button" type="button" @click="iconDataUrl = ''">移除图片</button>
         </div>
         <div class="project-color-row">
           <span class="project-color-label">主题色</span>
-          <button class="project-color-reset" :class="{ selected: !iconColor }" type="button" :aria-pressed="!iconColor" @click="iconColor = ''">自动</button>
           <div class="project-color-modes" role="group" aria-label="选择主题色分类">
             <button
               v-for="palette in colorPalettes"
@@ -208,7 +194,7 @@ function save() {
               @click="activeColorPalette = palette.id"
             >{{ palette.name }}</button>
           </div>
-          <button class="project-color-random" type="button" @click="randomizeColor">随机</button>
+          <button class="project-color-random" type="button" title="从 RGB 色域生成新配色" @click="randomizeColor">随机 RGB</button>
           <div class="project-color-grid" role="group" :aria-label="selectedColorPalette.name + '主题色'">
             <button
               v-for="color in selectedColorPalette.colors"
@@ -223,20 +209,6 @@ function save() {
               @click="iconColor = color.value"
             />
           </div>
-          <button class="project-color-rgb-toggle" :aria-expanded="showRgbPanel" type="button" @click="showRgbPanel = !showRgbPanel">
-            <Palette :size="14" aria-hidden="true" />RGB 调色
-          </button>
-          <label class="project-color-custom" title="打开系统颜色面板">
-            <Palette :size="15" aria-hidden="true" />
-            <input :value="iconColor || '#536d9e'" type="color" aria-label="自定义主题色" @input="handleColorInput" />
-          </label>
-        </div>
-        <div v-if="showRgbPanel" class="project-rgb-panel" aria-label="RGB 调色面板">
-          <label v-for="channel in rgbChannelOptions" :key="channel.key" class="project-rgb-channel">
-            <span>{{ channel.label }}</span>
-            <input :value="rgbChannels[channel.key]" type="number" min="0" max="255" :aria-label="channel.label + ' 色值'" @input="setRgbChannel(channel.key, $event)" />
-          </label>
-          <code class="project-rgb-hex">{{ (iconColor || '#536d9e').toUpperCase() }}</code>
         </div>
       </div>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>

@@ -5,18 +5,39 @@ export function formatProjectLabel(value: string): string {
     .toUpperCase()
 }
 
-export function isDenseProjectLabel(value: string): boolean {
-  const fullWidthCharacter = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
-  const estimatedWidth = Array.from(value).reduce((width, character) => {
-    if (/\s/u.test(character)) return width + 3
-    return width + (fullWidthCharacter.test(character) ? 11 : 6)
-  }, 0)
-  return estimatedWidth > 34
+export function splitProjectLabelLines(value: string): string[] {
+  const words = value.trim().replace(/\s+/gu, ' ').split(' ').filter(Boolean)
+  if (words.length <= 1) return words
+
+  const lengthOf = (items: string[]) => Array.from(items.join(' ')).length
+  let splitAt = 1
+  let smallestDifference = Number.POSITIVE_INFINITY
+  for (let index = 1; index < words.length; index += 1) {
+    const firstLineLength = lengthOf(words.slice(0, index))
+    const secondLineLength = lengthOf(words.slice(index))
+    const difference = Math.abs(firstLineLength - secondLineLength)
+    if (difference < smallestDifference) {
+      smallestDifference = difference
+      splitAt = index
+    }
+  }
+
+  return [words.slice(0, splitAt).join(' '), words.slice(splitAt).join(' ')]
 }
 
-export function isSingleLineCjkLabel(value: string): boolean {
-  const characters = Array.from(value.trim())
-  return characters.length > 0
-    && characters.length <= 4
-    && characters.every((character) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(character))
+export function projectLabelLineStyle(value: string, availableWidth = 36, compactFontSize = 8) {
+  const fullWidthCharacter = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+  const estimateWidth = (fontSize: number) => Array.from(value).reduce((width, character) => {
+    if (/\s/u.test(character)) return width + fontSize * 0.35
+    return width + fontSize * (fullWidthCharacter.test(character) ? 1 : 0.58)
+  }, 0)
+
+  let fontSize = 11
+  let width = estimateWidth(fontSize)
+  if (width > availableWidth) {
+    fontSize = compactFontSize
+    width = estimateWidth(fontSize)
+  }
+  const scale = width > availableWidth ? availableWidth / width : 1
+  return { fontSize: `${fontSize}px`, transform: `scaleX(${scale})` }
 }

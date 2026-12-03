@@ -8,7 +8,7 @@ import vscodeIcon from '@/assets/editors/vscode.png'
 import { useProjectReorder } from '@/composables/useProjectReorder'
 import type { EditorId, InstalledEditor } from '@/types/editor'
 import type { ProjectBookmark } from '@/types/project'
-import { formatProjectLabel, isDenseProjectLabel, isSingleLineCjkLabel } from '@/utils/projectLabel'
+import { formatProjectLabel, projectLabelLineStyle, splitProjectLabelLines } from '@/utils/projectLabel'
 
 const { projects, selectedProjectId, runningProjectIds } = defineProps<{
   projects: ProjectBookmark[]
@@ -164,7 +164,9 @@ onBeforeUnmount(() => {
         @contextmenu.prevent.stop="openContextMenu($event, project.id)"
       >
         <img v-if="project.iconDataUrl" class="project-tile-image" :src="project.iconDataUrl" alt="" />
-        <span v-else class="project-tile-label" :class="{ dense: isDenseProjectLabel(formatProjectLabel(project.initials || project.name)), 'single-line-cjk': isSingleLineCjkLabel(formatProjectLabel(project.initials || project.name)) }">{{ formatProjectLabel(project.initials || project.name) }}</span>
+        <span v-else class="project-tile-label">
+          <span v-for="(line, lineIndex) in splitProjectLabelLines(formatProjectLabel(project.initials || project.name))" :key="lineIndex" class="project-tile-label-line" :style="projectLabelLineStyle(line)">{{ line }}</span>
+        </span>
         <span v-if="runningProjectIds.includes(project.id)" class="project-dot" />
       </button>
     </nav>

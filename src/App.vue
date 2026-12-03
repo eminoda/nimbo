@@ -13,7 +13,7 @@ import BranchSwitcher from '@/components/BranchSwitcher.vue'
 import SettingsPanel from '@/components/SettingsPanel.vue'
 import TerminalPane from '@/components/TerminalPane.vue'
 import { useProjectReorder } from '@/composables/useProjectReorder'
-import { formatProjectLabel, isDenseProjectLabel, isSingleLineCjkLabel } from '@/utils/projectLabel'
+import { formatProjectLabel, projectLabelLineStyle, splitProjectLabelLines } from '@/utils/projectLabel'
 import { useProjectsStore } from '@/stores/projects'
 import { useSessionsStore } from '@/stores/sessions'
 import { nimboApi } from '@/services/tauri'
@@ -361,7 +361,9 @@ async function exitCompactMode() {
           @click="selectCompactProject($event, item.id)"
         >
           <img v-if="item.iconDataUrl" class="project-tile-image" :src="item.iconDataUrl" alt="" />
-          <span v-else class="project-tile-label" :class="{ dense: isDenseProjectLabel(formatProjectLabel(item.initials || item.name)), 'single-line-cjk': isSingleLineCjkLabel(formatProjectLabel(item.initials || item.name)) }">{{ formatProjectLabel(item.initials || item.name) }}</span>
+          <span v-else class="project-tile-label">
+            <span v-for="(line, lineIndex) in splitProjectLabelLines(formatProjectLabel(item.initials || item.name))" :key="lineIndex" class="project-tile-label-line" :style="projectLabelLineStyle(line)">{{ line }}</span>
+          </span>
           <span v-if="runningProjectIds.includes(item.id)" class="project-dot" />
         </button>
       </nav>
