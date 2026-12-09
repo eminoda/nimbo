@@ -9,6 +9,13 @@ pub struct GitBranchInfo {
     pub worktree_branches: Vec<String>,
 }
 
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitBranchSummary {
+    pub current_branch: Option<String>,
+    pub has_local_branches: bool,
+}
+
 fn run_git(project_path: &Path, args: &[&str]) -> Result<String, String> {
     let mut command = Command::new("git");
     #[cfg(windows)]
@@ -41,11 +48,15 @@ fn run_git(project_path: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-pub fn current_branch(project_path: &Path) -> Result<Option<String>, String> {
+pub fn current_branch(project_path: &Path) -> Result<GitBranchSummary, String> {
     let branch = run_git(project_path, &["branch", "--show-current"])?;
-    Ok(match branch.trim() {
-        "" => None,
-        name => Some(name.to_owned()),
+    let branches = run_git(project_path, &["branch", "--format=%(refname:short)"])?;
+    Ok(GitBranchSummary {
+        current_branch: match branch.trim() {
+            "" => None,
+            name => Some(name.to_owned()),
+        },
+        has_local_branches: branches.lines().any(|line| !line.trim().is_empty()),
     })
 }
 

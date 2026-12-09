@@ -3,7 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { FolderOpen, ImagePlus, X } from '@lucide/vue'
 import { open } from '@tauri-apps/plugin-dialog'
 import type { ProjectBookmark } from '@/types/project'
-import { formatProjectLabel, projectLabelLineStyle, splitProjectLabelLines } from '@/utils/projectLabel'
+import { formatProjectLabel, projectLabelForeground, projectLabelLineStyle, splitProjectLabelLines } from '@/utils/projectLabel'
 
 const props = defineProps<{ project?: ProjectBookmark }>()
 const emit = defineEmits<{ save: [project: ProjectBookmark]; cancel: [] }>()
@@ -164,7 +164,7 @@ function save() {
 <template>
   <div class="dialog-backdrop" @click.self="emit('cancel')">
     <form class="dialog-card" role="dialog" aria-modal="true" :aria-label="title" @submit.prevent="save">
-      <header class="dialog-header"><div><p class="eyebrow">PROJECT</p><h2>{{ title }}</h2></div><button class="icon-button" type="button" aria-label="关闭" @click="emit('cancel')"><X :size="19" /></button></header>
+      <header class="dialog-header"><div><p class="eyebrow">PROJECT</p><h2>{{ title }}</h2></div><button class="icon-button dialog-close-button" type="button" aria-label="关闭" title="关闭" @mousedown.stop @click.stop="emit('cancel')"><X :size="22" /></button></header>
       <label class="field-label">项目名称 <span class="field-note">2–16 个字符</span><input :value="name" autofocus :maxlength="nameMaxLength" placeholder="例如 Nimbo" @input="handleNameInput" /></label>
       <label class="field-label">项目目录<div class="field-with-button"><input v-model="path" placeholder="选择一个本地项目文件夹" /><button class="secondary-button folder-button" type="button" @click="chooseDirectory"><FolderOpen :size="16" />选择目录</button></div></label>
       <label class="field-label">侧栏名称 <span class="field-note">可选，2–12 个字符；空格分隔</span><input :value="initials" maxlength="12" placeholder="例如 CO 多签" @input="handleInitialsInput" /></label>
@@ -172,7 +172,7 @@ function save() {
         <span>项目图片 <span class="field-note">可选，PNG / JPG / WebP，最大 2 MB</span></span>
         <input ref="imageInput" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" @change="loadImage" />
         <div class="project-icon-picker">
-          <div class="project-icon-preview" :style="{ backgroundColor: iconColor || '#536d9e' }" aria-label="项目图标预览">
+          <div class="project-icon-preview" :style="{ backgroundColor: iconColor || '#536d9e', color: projectLabelForeground(iconColor || '#536d9e') }" aria-label="项目图标预览">
             <img v-if="iconDataUrl" :src="iconDataUrl" alt="项目图片预览" />
             <span v-else class="project-tile-label">
               <span v-for="(line, lineIndex) in previewLabelLines" :key="lineIndex" class="project-tile-label-line" :style="projectLabelLineStyle(line, 40, 9)">{{ line }}</span>

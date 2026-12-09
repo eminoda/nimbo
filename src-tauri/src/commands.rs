@@ -152,7 +152,7 @@ pub fn list_project_branches(
 pub fn get_current_branch(
     state: State<'_, AppState>,
     project_id: String,
-) -> Result<Option<String>, String> {
+) -> Result<git::GitBranchSummary, String> {
     let path = project_path(&state, &project_id)?;
     git::current_branch(&path)
 }

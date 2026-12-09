@@ -80,7 +80,7 @@ function save() {
 <template>
   <div class="dialog-backdrop" @click.self="emit('cancel')">
     <form class="dialog-card command-dialog" role="dialog" aria-modal="true" :aria-label="command ? '编辑命令' : '添加命令'" @submit.prevent="save">
-      <header class="dialog-header"><div><p class="eyebrow">COMMAND</p><h2>{{ command ? '编辑命令' : '添加命令' }}</h2></div><button class="icon-button" type="button" aria-label="关闭" @click="emit('cancel')"><X :size="19" /></button></header>
+      <header class="dialog-header"><div><p class="eyebrow">COMMAND</p><h2>{{ command ? '编辑命令' : '添加命令' }}</h2></div><button class="icon-button dialog-close-button" type="button" aria-label="关闭" title="关闭" @mousedown.stop @click.stop="emit('cancel')"><X :size="22" /></button></header>
       <section class="script-picker" aria-label="package.json 脚本">
         <div class="script-picker-heading">
           <span><strong>选择启动脚本</strong><small v-if="packageManager">{{ packageManager }}</small></span>

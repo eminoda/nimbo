@@ -3,3 +3,8 @@ export interface GitBranchInfo {
   localBranches: string[]
   worktreeBranches: string[]
 }
+
+export interface GitBranchSummary {
+  currentBranch: string | null
+  hasLocalBranches: boolean
+}

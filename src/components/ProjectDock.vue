@@ -8,7 +8,7 @@ import vscodeIcon from '@/assets/editors/vscode.png'
 import { useProjectReorder } from '@/composables/useProjectReorder'
 import type { EditorId, InstalledEditor } from '@/types/editor'
 import type { ProjectBookmark } from '@/types/project'
-import { formatProjectLabel, projectLabelLineStyle, splitProjectLabelLines } from '@/utils/projectLabel'
+import { formatProjectLabel, projectLabelForeground, projectLabelLineStyle, splitProjectLabelLines } from '@/utils/projectLabel'
 
 const { projects, selectedProjectId, runningProjectIds } = defineProps<{
   projects: ProjectBookmark[]
@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
           'dragging-slot': project.id === draggingProjectId && dropPosition !== undefined,
           reorderable: projects.length > 1,
         }"
-        :style="{ '--tile-color': project.iconColor || `hsl(${(index * 51 + 218) % 360} 38% 59%)`, ...tileStyle(project.id, index) }"
+        :style="{ '--tile-color': project.iconColor || `hsl(${(index * 51 + 218) % 360} 38% 59%)`, '--tile-label-color': projectLabelForeground(project.iconColor || `hsl(${(index * 51 + 218) % 360} 38% 59%)`), ...tileStyle(project.id, index) }"
         type="button"
         :data-project-id="project.id"
         :aria-label="project.name"

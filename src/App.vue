@@ -13,7 +13,7 @@ import BranchSwitcher from '@/components/BranchSwitcher.vue'
 import SettingsPanel from '@/components/SettingsPanel.vue'
 import TerminalPane from '@/components/TerminalPane.vue'
 import { useProjectReorder } from '@/composables/useProjectReorder'
-import { formatProjectLabel, projectLabelLineStyle, splitProjectLabelLines } from '@/utils/projectLabel'
+import { formatProjectLabel, projectLabelForeground, projectLabelLineStyle, splitProjectLabelLines } from '@/utils/projectLabel'
 import { useProjectsStore } from '@/stores/projects'
 import { useSessionsStore } from '@/stores/sessions'
 import { nimboApi } from '@/services/tauri'
@@ -347,7 +347,7 @@ async function exitCompactMode() {
             'dragging-slot': item.id === compactDraggingProjectId && compactDropPosition !== undefined,
             reorderable: projectsStore.projects.length > 1,
           }"
-          :style="{ '--tile-color': item.iconColor || `hsl(${(index * 51 + 218) % 360} 38% 59%)`, ...compactTileStyle(item.id, index) }"
+          :style="{ '--tile-color': item.iconColor || `hsl(${(index * 51 + 218) % 360} 38% 59%)`, '--tile-label-color': projectLabelForeground(item.iconColor || `hsl(${(index * 51 + 218) % 360} 38% 59%)`), ...compactTileStyle(item.id, index) }"
           type="button"
           :data-project-id="item.id"
           :aria-label="item.name"

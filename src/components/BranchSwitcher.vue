@@ -9,6 +9,7 @@ const isOpen = shallowRef(false)
 const isLoading = shallowRef(false)
 const isCurrentLoading = shallowRef(true)
 const isSwitching = shallowRef(false)
+const hasLocalBranches = shallowRef(false)
 const searchQuery = shallowRef('')
 const error = shallowRef('')
 const branchInfo = shallowRef<GitBranchInfo>({ currentBranch: null, localBranches: [], worktreeBranches: [] })
@@ -33,9 +34,10 @@ async function refreshCurrentBranch() {
   isCurrentLoading.value = true
   error.value = ''
   try {
-    const currentBranch = await nimboApi.getCurrentBranch(projectId)
+    const summary = await nimboApi.getCurrentBranch(projectId)
     if (version !== currentRequestVersion) return
-    branchInfo.value = { ...branchInfo.value, currentBranch }
+    branchInfo.value = { ...branchInfo.value, currentBranch: summary.currentBranch }
+    hasLocalBranches.value = summary.hasLocalBranches
   } catch (cause) {
     if (version !== currentRequestVersion) return
     error.value = cause instanceof Error ? cause.message : String(cause)
@@ -54,6 +56,7 @@ async function refreshBranches() {
     if (version !== requestVersion) return
     currentRequestVersion += 1
     branchInfo.value = result
+    hasLocalBranches.value = result.localBranches.length > 0
     isCurrentLoading.value = false
   } catch (cause) {
     if (version !== requestVersion) return
@@ -75,6 +78,7 @@ async function switchBranch(branchName: string) {
   error.value = ''
   try {
     branchInfo.value = await nimboApi.switchProjectBranch(props.projectId, branchName)
+    hasLocalBranches.value = branchInfo.value.localBranches.length > 0
     currentRequestVersion += 1
     isCurrentLoading.value = false
     searchQuery.value = ''
@@ -102,6 +106,7 @@ watch(() => props.projectId, () => {
   requestVersion += 1
   isLoading.value = false
   branchInfo.value = { currentBranch: null, localBranches: [], worktreeBranches: [] }
+  hasLocalBranches.value = false
   searchQuery.value = ''
   error.value = ''
   void refreshCurrentBranch()
@@ -122,7 +127,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="rootElement" class="branch-switcher">
+  <div v-if="isCurrentLoading || hasLocalBranches" ref="rootElement" class="branch-switcher">
     <button
       class="branch-trigger"
       type="button"
