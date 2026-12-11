@@ -22,6 +22,7 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 pub struct AppState {
     pub settings: Mutex<crate::models::NimboSettings>,
     pub sessions: Mutex<HashMap<String, ManagedSession>>,
+    pub resource_monitor: crate::metrics::ResourceMonitor,
 }
 
 pub struct ManagedSession {
@@ -39,6 +40,7 @@ impl Default for AppState {
         Self {
             settings: Mutex::new(crate::models::NimboSettings::default()),
             sessions: Mutex::new(HashMap::new()),
+            resource_monitor: crate::metrics::ResourceMonitor::default(),
         }
     }
 }

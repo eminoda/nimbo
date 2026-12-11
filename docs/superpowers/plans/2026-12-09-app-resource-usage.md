@@ -13,9 +13,9 @@
 ## Files and responsibilities
 
 - Modify `src-tauri/Cargo.toml`: add a `sysinfo` dependency with only required platform features.
-- Create `src-tauri/src/metrics.rs`: own the monitor state, serializable usage snapshot, process-only refresh, and Tauri command.
+- Create `src-tauri/src/metrics.rs`: own the monitor state, serializable usage snapshot, and process-only refresh.
 - Modify `src-tauri/src/process.rs`: add one shared monitor to `AppState` and initialize it once.
-- Modify `src-tauri/src/lib.rs`: register the metrics module and command.
+- Modify `src-tauri/src/commands.rs` and `src-tauri/src/lib.rs`: expose and register the Tauri command.
 - Create `src/types/metrics.ts`: define the TypeScript response contract.
 - Modify `src/services/tauri.ts`: expose `getAppResourceUsage()`.
 - Create `src/components/ResourceUsageStatus.vue`: own the request timer, loading/error fallback, and formatting.
@@ -28,8 +28,8 @@
 2. In `metrics.rs`, define `AppResourceUsage { cpu_percent: Option<f32>, memory_bytes: Option<u64> }` with camelCase serialization.
 3. Keep `sysinfo::System`, CPU sample readiness, and the logical CPU divisor together inside a mutex-protected monitor state. Initialize the divisor once with `std::thread::available_parallelism().map_or(1, |value| value.get())`.
 4. On each snapshot request, refresh only `Pid::from(std::process::id() as usize)` using process CPU and memory fields. Normalize `Process::cpu_usage()` by the logical CPU divisor and clamp it to 0–100. Return `cpu_percent: None` on the initial sample and `memory_bytes: None` if the process cannot be read.
-5. Add `get_app_resource_usage` as a Tauri command. Return an unavailable snapshot rather than an error if sampling is unavailable, so the status component can show placeholders without interrupting the app.
-6. Add the monitor to `AppState`, initialize it once, register the module and Tauri command, and verify formatting and Rust compilation.
+5. In `commands.rs`, add `get_app_resource_usage` as a Tauri command. Return an unavailable snapshot rather than an error if sampling is unavailable, so the status component can show placeholders without interrupting the app.
+6. Add the monitor to `AppState`, initialize it once, register the module and command in `lib.rs`, and verify formatting and Rust compilation.
 
 ## Task 2: Add the five-second Vue status component
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, shallowRef, toRaw, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { getCurrentWindow, LogicalSize, PhysicalPosition, PhysicalSize } from '@tauri-apps/api/window'
 import { openPath } from '@tauri-apps/plugin-opener'
 import { Minus, Square, X, Command, PanelLeftClose, PanelLeftOpen } from '@lucide/vue'
@@ -17,12 +18,14 @@ import { formatProjectLabel, projectLabelForeground, projectLabelLineStyle, spli
 import { useProjectsStore } from '@/stores/projects'
 import { useSessionsStore } from '@/stores/sessions'
 import { nimboApi } from '@/services/tauri'
+import { localizeError } from '@/i18n/errors'
 import type { CommandPreset, ProjectBookmark } from '@/types/project'
 import type { EditorId } from '@/types/editor'
 import type { SessionStatus } from '@/types/session'
 
 const projectsStore = useProjectsStore()
 const sessionsStore = useSessionsStore()
+const { t } = useI18n()
 const projectDialogOpen = shallowRef(false)
 const compactMode = shallowRef(false)
 const restoreGeometry = shallowRef<{
@@ -74,7 +77,7 @@ function showToast(message: string) {
 
 async function run(action: () => Promise<unknown>) {
   try { await action() }
-  catch (error) { showToast(error instanceof Error ? error.message : String(error)) }
+  catch (error) { showToast(localizeError(error)) }
 }
 
 onMounted(async () => {
@@ -82,16 +85,16 @@ onMounted(async () => {
     await Promise.all([projectsStore.initialize(), sessionsStore.initialize()])
     await ensureTerminal()
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error))
+    showToast(localizeError(error))
   }
 })
 
 watch(() => [project.value?.id, command.value?.id], () => {
   if (project.value?.id === reloadingProjectId.value) return
-  void ensureTerminal().catch((error) => showToast(error instanceof Error ? error.message : String(error)))
+  void ensureTerminal().catch((error) => showToast(localizeError(error)))
 })
 
-watch(() => sessionsStore.error, (value) => { if (value) showToast(value) })
+watch(() => sessionsStore.error, (value) => { if (value) showToast(localizeError(value)) })
 onBeforeUnmount(() => {
   if (toastTimer) clearTimeout(toastTimer)
   sessionsStore.dispose()
@@ -136,10 +139,10 @@ async function removeProject(projectId: string) {
   if (sessionsStore.sessions.some((item) =>
     item.projectId === projectId && ['running', 'starting', 'stopping'].includes(item.status),
   )) {
-    showToast('请先停止此项目中的运行命令，再删除项目。')
+    showToast(t('confirm.stopProjectBeforeDelete'))
     return
   }
-  if (!window.confirm('删除“' + target.name + '”书签？本地文件夹不会被删除。')) return
+  if (!window.confirm(t('confirm.deleteProject', { name: target.name }))) return
   await run(async () => {
     await projectsStore.deleteProject(projectId)
     sessionsStore.forgetProject(projectId)
@@ -176,10 +179,10 @@ async function removeCommand(commandId: string) {
     item.projectId === currentProject.id && item.commandId === commandId,
   )
   if (targetSession && ['running', 'starting', 'stopping'].includes(targetSession.status)) {
-    showToast('请先停止此命令，再删除它。')
+    showToast(t('confirm.stopCommandBeforeDelete'))
     return
   }
-  if (!window.confirm(`删除命令“${targetCommand.name}”？`)) return
+  if (!window.confirm(t('confirm.deleteCommand', { name: targetCommand.name }))) return
   const next = { ...currentProject, commands: currentProject.commands.filter((item) => item.id !== commandId) }
   await run(() => projectsStore.saveProject(next))
 }
@@ -256,6 +259,13 @@ async function openSettingsPanel() {
   settingsOpen.value = true
   await run(async () => { settingsFilePath.value = await nimboApi.settingsFilePath() })
 }
+async function updateLocale(locale: 'zh-CN' | 'en-US') {
+  try {
+    await projectsStore.setLocale(locale)
+  } catch {
+    showToast(t('settings.saveLanguageFailed'))
+  }
+}
 async function openSettingsFile() {
   await run(async () => {
     const path = settingsFilePath.value || await nimboApi.settingsFilePath()
@@ -324,18 +334,18 @@ async function exitCompactMode() {
     document.documentElement.classList.remove('compact-window')
     compactMode.value = false
   } catch (error) {
-    window.alert(error instanceof Error ? error.message : String(error))
+    window.alert(localizeError(error))
   }
 }
 </script>
 
 <template>
   <main class="app-frame" :class="{ 'compact-mode': compactMode }">
-    <aside v-if="compactMode" class="compact-dock" data-tauri-drag-region aria-label="紧凑项目栏">
+    <aside v-if="compactMode" class="compact-dock" data-tauri-drag-region :aria-label="t('dock.compact')">
       <span class="compact-logo" data-tauri-drag-region>
         <img class="brand-logo" :src="nimboLogo" alt="Nimbo Terminal" />
       </span>
-      <nav class="compact-project-list" aria-label="项目">
+      <nav class="compact-project-list" :aria-label="t('dock.projects')">
         <button
           v-for="(item, index) in projectsStore.projects"
           :key="item.id"
@@ -367,7 +377,7 @@ async function exitCompactMode() {
           <span v-if="runningProjectIds.includes(item.id)" class="project-dot" />
         </button>
       </nav>
-      <button class="dock-action compact-expand" type="button" title="展开完整面板" aria-label="展开完整面板" @mousedown.stop @click="exitCompactMode">
+      <button class="dock-action compact-expand" type="button" :title="t('dock.expand')" :aria-label="t('dock.expand')" @mousedown.stop @click="exitCompactMode">
         <PanelLeftOpen :size="19" />
       </button>
     </aside>
@@ -375,9 +385,9 @@ async function exitCompactMode() {
     <header class="titlebar" data-tauri-drag-region @dblclick="toggleWindowSize">
       <div class="titlebar-brand" data-tauri-drag-region><span class="brand-icon"><img class="brand-logo" :src="nimboLogo" alt="" aria-hidden="true" /></span><strong v-if="project" class="titlebar-project-name">{{ project.name }}</strong></div>
       <div class="titlebar-controls">
-        <button type="button" title="最小化" aria-label="最小化" @mousedown.stop @click="minimizeWindow"><Minus :size="17" /></button>
-        <button type="button" title="最大化 / 还原" aria-label="最大化或还原" @mousedown.stop @click="toggleWindowSize"><Square :size="16" /></button>
-        <button class="close-control" type="button" title="关闭到托盘" aria-label="关闭" @mousedown.stop @click="closeWindow"><X :size="18" /></button>
+        <button type="button" :title="t('window.minimize')" :aria-label="t('window.minimize')" @mousedown.stop @click="minimizeWindow"><Minus :size="17" /></button>
+        <button type="button" :title="t('window.maximizeRestore')" :aria-label="t('window.maximizeOrRestore')" @mousedown.stop @click="toggleWindowSize"><Square :size="16" /></button>
+        <button class="close-control" type="button" :title="t('window.closeToTray')" :aria-label="t('window.close')" @mousedown.stop @click="closeWindow"><X :size="18" /></button>
       </div>
     </header>
 
@@ -429,19 +439,19 @@ async function exitCompactMode() {
       <section v-else class="welcome-workspace">
         <div class="welcome-card">
           <span class="welcome-icon"><Command :size="28" /></span>
-          <p class="eyebrow">LOCAL WORKSPACE</p>
-          <h1>开发环境，整齐一点。</h1>
-          <p class="welcome-copy">把常用项目和启动命令放在一起。服务在后台持续运行，切换项目也会保留各自的日志。</p>
-          <button class="primary-button" type="button" @click="openProjectEditor()">添加第一个项目</button>
+          <p class="eyebrow">{{ t('welcome.eyebrow') }}</p>
+          <h1>{{ t('welcome.title') }}</h1>
+          <p class="welcome-copy">{{ t('welcome.copy') }}</p>
+          <button class="primary-button" type="button" @click="openProjectEditor()">{{ t('welcome.addFirst') }}</button>
         </div>
-        <footer class="workspace-footer"><span><PanelLeftClose :size="17" />项目工作区</span><span class="footer-right">Windows 优先 · 本地运行</span></footer>
+        <footer class="workspace-footer"><span><PanelLeftClose :size="17" />{{ t('welcome.workspace') }}</span><span class="footer-right">{{ t('welcome.footer') }}</span></footer>
       </section>
     </div>
 
     <Transition name="toast"><div v-if="toast" class="toast-message" role="status">{{ toast }}</div></Transition>
     <ProjectEditor v-if="projectDialogOpen" :project="editingProject" @save="saveProject" @cancel="projectDialogOpen = false" />
     <CommandEditor v-if="commandDialogOpen && project" :command="editingCommand" :project-id="project.id" :project-path="project.path" @save="saveCommand" @cancel="commandDialogOpen = false" />
-    <SettingsPanel v-if="settingsOpen" :close-to-tray="projectsStore.settings.closeToTray" :config-path="settingsFilePath" @close="settingsOpen = false" @open-config="openSettingsFile" @update-close-to-tray="(value) => run(() => projectsStore.setCloseToTray(value))" />
+    <SettingsPanel v-if="settingsOpen" :close-to-tray="projectsStore.settings.closeToTray" :config-path="settingsFilePath" :locale="projectsStore.settings.locale" @close="settingsOpen = false" @open-config="openSettingsFile" @update-close-to-tray="(value) => run(() => projectsStore.setCloseToTray(value))" @update-locale="updateLocale" />
     </template>
   </main>
 </template>

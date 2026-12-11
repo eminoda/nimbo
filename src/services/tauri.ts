@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type { NimboSettings, PackageScripts, ProjectBookmark } from '@/types/project'
 import type { TerminalSession } from '@/types/session'
 import type { GitBranchInfo, GitBranchSummary } from '@/types/git'
+import type { AppResourceUsage } from '@/types/metrics'
 import type { EditorId, InstalledEditor } from '@/types/editor'
 
 export const nimboApi = {
@@ -13,6 +14,7 @@ export const nimboApi = {
     invoke<GitBranchInfo>('list_project_branches', { projectId }),
   getCurrentBranch: (projectId: string) =>
     invoke<GitBranchSummary>('get_current_branch', { projectId }),
+  getAppResourceUsage: () => invoke<AppResourceUsage>('get_app_resource_usage'),
   switchProjectBranch: (projectId: string, branchName: string) =>
     invoke<GitBranchInfo>('switch_project_branch', { projectId, branchName }),
   listInstalledEditors: () => invoke<InstalledEditor[]>('list_installed_editors'),
@@ -25,6 +27,7 @@ export const nimboApi = {
   selectCommand: (projectId: string, commandId: string) =>
     invoke<void>('select_command', { projectId, commandId }),
   setCloseToTray: (enabled: boolean) => invoke<void>('set_close_to_tray', { enabled }),
+  setLocale: (locale: 'zh-CN' | 'en-US') => invoke<void>('set_locale', { locale }),
   listSessions: () => invoke<TerminalSession[]>('list_sessions'),
   startCommand: (projectId: string, commandId: string) =>
     invoke<TerminalSession>('start_command', { projectId, commandId }),

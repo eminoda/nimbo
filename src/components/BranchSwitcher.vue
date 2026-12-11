@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown, GitBranch, RefreshCw, Search } from '@lucide/vue'
 import { nimboApi } from '@/services/tauri'
+import { localizeError } from '@/i18n/errors'
 import type { GitBranchInfo } from '@/types/git'
 
 const props = defineProps<{ projectId: string; busy: boolean }>()
+const { t } = useI18n()
 const isOpen = shallowRef(false)
 const isLoading = shallowRef(false)
 const isCurrentLoading = shallowRef(true)
@@ -21,9 +24,9 @@ const filteredBranches = computed(() => {
 })
 const currentLabel = computed(() => {
   if (branchInfo.value.currentBranch) return branchInfo.value.currentBranch
-  if (isCurrentLoading.value) return '读取中…'
-  if (error.value) return 'Git 不可用'
-  return 'HEAD 分离状态'
+  if (isCurrentLoading.value) return t('branch.loadingCurrent')
+  if (error.value) return t('branch.unavailable')
+  return t('branch.detached')
 })
 let requestVersion = 0
 let currentRequestVersion = 0
@@ -40,7 +43,7 @@ async function refreshCurrentBranch() {
     hasLocalBranches.value = summary.hasLocalBranches
   } catch (cause) {
     if (version !== currentRequestVersion) return
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    error.value = localizeError(cause)
   } finally {
     if (version === currentRequestVersion) isCurrentLoading.value = false
   }
@@ -60,7 +63,7 @@ async function refreshBranches() {
     isCurrentLoading.value = false
   } catch (cause) {
     if (version !== requestVersion) return
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    error.value = localizeError(cause)
   } finally {
     if (version === requestVersion) isLoading.value = false
   }
@@ -133,7 +136,7 @@ onBeforeUnmount(() => {
       type="button"
       :aria-expanded="isOpen"
       aria-haspopup="listbox"
-      :title="busy ? '请先停止此项目中的运行命令，再切换分支' : `当前分支：${currentLabel}`"
+      :title="busy ? t('branch.stopToSwitch') : t('branch.currentTitle', { branch: currentLabel })"
       @click="toggleOpen"
     >
       <GitBranch :size="15" />
@@ -145,20 +148,20 @@ onBeforeUnmount(() => {
       <div class="branch-popover-heading">
         <div class="branch-current-label">
           <GitBranch :size="14" />
-          <span>当前分支</span>
+          <span>{{ t('branch.current') }}</span>
         </div>
         <strong :title="currentLabel">{{ currentLabel }}</strong>
       </div>
 
       <div class="branch-search">
         <Search :size="14" />
-        <input v-model="searchQuery" type="search" placeholder="搜索本地分支…" aria-label="搜索本地分支" />
+        <input v-model="searchQuery" type="search" :placeholder="t('branch.search')" :aria-label="t('branch.search')" />
       </div>
 
-      <p v-if="busy" class="branch-notice">请先停止此项目中的运行命令，再切换分支。</p>
+      <p v-if="busy" class="branch-notice">{{ t('branch.stopToSwitchNotice') }}</p>
       <p v-if="error" class="branch-error" role="alert">{{ error }}</p>
-      <p v-else-if="isLoading" class="branch-empty" role="status">正在读取分支…</p>
-      <div v-else-if="filteredBranches.length" class="branch-list" role="listbox" aria-label="本地分支">
+      <p v-else-if="isLoading" class="branch-empty" role="status">{{ t('branch.loading') }}</p>
+      <div v-else-if="filteredBranches.length" class="branch-list" role="listbox" :aria-label="t('branch.local')">
         <button
           v-for="branch in filteredBranches"
           :key="branch"
@@ -168,22 +171,22 @@ onBeforeUnmount(() => {
           role="option"
           :aria-selected="branch === branchInfo.currentBranch"
           :disabled="busy || isSwitching || branch === branchInfo.currentBranch"
-          :title="busy ? '请先停止此项目中的运行命令，再切换分支' : branch"
+          :title="busy ? t('branch.stopToSwitch') : branch"
           @click="switchBranch(branch)"
         >
           <span class="branch-option-name">{{ branch }}</span>
-          <span v-if="branchInfo.worktreeBranches.includes(branch)" class="branch-worktree-badge" title="已在其他 worktree 中检出">Worktree</span>
+          <span v-if="branchInfo.worktreeBranches.includes(branch)" class="branch-worktree-badge" :title="t('branch.worktree')">Worktree</span>
           <Check v-if="branch === branchInfo.currentBranch" :size="14" />
-          <span v-else-if="isSwitching" class="branch-option-hint">切换中</span>
+          <span v-else-if="isSwitching" class="branch-option-hint">{{ t('branch.switching') }}</span>
         </button>
       </div>
-      <p v-else-if="branchInfo.localBranches.length" class="branch-empty">没有匹配的本地分支</p>
-      <p v-else class="branch-empty">此目录没有可用的本地 Git 分支</p>
+      <p v-else-if="branchInfo.localBranches.length" class="branch-empty">{{ t('branch.noMatch') }}</p>
+      <p v-else class="branch-empty">{{ t('branch.noBranches') }}</p>
 
       <footer class="branch-popover-footer">
-        <span>本地分支</span>
+        <span>{{ t('branch.local') }}</span>
         <button class="branch-refresh" type="button" :disabled="isLoading || isSwitching" @click="refreshBranches">
-          <RefreshCw :size="13" :class="{ spinning: isLoading }" />刷新
+          <RefreshCw :size="13" :class="{ spinning: isLoading }" />{{ t('branch.refresh') }}
         </button>
       </footer>
     </div>

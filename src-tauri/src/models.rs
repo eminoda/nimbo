@@ -62,10 +62,16 @@ pub struct NimboSettings {
     pub selected_command_by_project: HashMap<String, String>,
     #[serde(default = "default_true")]
     pub close_to_tray: bool,
+    #[serde(default = "default_locale")]
+    pub locale: String,
 }
 
 fn default_true() -> bool {
     true
+}
+
+fn default_locale() -> String {
+    "zh-CN".to_string()
 }
 
 impl Default for NimboSettings {
@@ -77,6 +83,7 @@ impl Default for NimboSettings {
             selected_project_id: None,
             selected_command_by_project: HashMap::new(),
             close_to_tray: true,
+            locale: default_locale(),
         }
     }
 }

@@ -1,6 +1,7 @@
 mod commands;
 mod editors;
 mod git;
+mod metrics;
 mod models;
 mod process;
 mod storage;
@@ -13,12 +14,34 @@ use tauri::{
     tray::TrayIconBuilder,
 };
 
+pub(crate) fn tray_menu(
+    app: &impl Manager<tauri::Wry>,
+    locale: &str,
+) -> tauri::Result<Menu<tauri::Wry>> {
+    let (show_label, stop_label, quit_label) = if locale == "en-US" {
+        (
+            "Show Nimbo Terminal",
+            "Stop all services",
+            "Quit Nimbo Terminal",
+        )
+    } else {
+        ("显示 Nimbo Terminal", "停止所有服务", "退出 Nimbo Terminal")
+    };
+    let show = MenuItem::with_id(app, "show", show_label, true, None::<&str>)?;
+    let stop = MenuItem::with_id(app, "stop", stop_label, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", quit_label, true, None::<&str>)?;
+    Menu::with_items(app, &[&show, &stop, &quit])
+}
+
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "显示 Nimbo Terminal", true, None::<&str>)?;
-    let stop = MenuItem::with_id(app, "stop", "停止所有服务", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出 Nimbo Terminal", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &stop, &quit])?;
-    let mut tray = TrayIconBuilder::new()
+    let locale = app
+        .state::<AppState>()
+        .settings
+        .lock()
+        .map(|s| s.locale.clone())
+        .unwrap_or_else(|_| "zh-CN".into());
+    let menu = tray_menu(app, &locale)?;
+    let mut tray = TrayIconBuilder::with_id("nimbo-tray")
         .menu(&menu)
         .tooltip("Nimbo Terminal")
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -55,6 +78,7 @@ pub fn run() {
             commands::list_package_scripts,
             commands::list_project_branches,
             commands::get_current_branch,
+            commands::get_app_resource_usage,
             commands::switch_project_branch,
             commands::list_installed_editors,
             commands::open_project_in_editor,
@@ -64,6 +88,7 @@ pub fn run() {
             commands::reorder_projects,
             commands::select_command,
             commands::set_close_to_tray,
+            commands::set_locale,
             commands::list_sessions,
             commands::start_command,
             commands::open_terminal,

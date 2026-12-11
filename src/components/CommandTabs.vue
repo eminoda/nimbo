@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { FilePenLine, Plus, TerminalSquare, X } from '@lucide/vue'
 import type { CommandPreset } from '@/types/project'
 import type { SessionStatus } from '@/types/session'
@@ -14,10 +15,11 @@ const emit = defineEmits<{
   edit: []
   remove: [commandId: string]
 }>()
+const { t } = useI18n()
 </script>
 
 <template>
-  <section class="command-tabs" aria-label="项目命令">
+  <section class="command-tabs" :aria-label="t('tabs.projectCommands')">
     <div class="tab-strip" role="tablist">
       <div
         v-for="command in commands"
@@ -39,16 +41,16 @@ const emit = defineEmits<{
           <span class="tab-name">{{ command.name }}</span>
           <span v-if="statuses[command.id] === 'running'" class="tab-live-dot" />
         </button>
-        <button class="command-tab-close" type="button" :aria-label="`删除命令 ${command.name}`" :title="`删除 ${command.name}`" @click="emit('remove', command.id)">
+        <button class="command-tab-close" type="button" :aria-label="t('tabs.deleteCommand', { name: command.name })" :title="t('tabs.deleteNamed', { name: command.name })" @click="emit('remove', command.id)">
           <X :size="17" />
         </button>
       </div>
     </div>
     <div class="tab-actions">
-      <button class="icon-button tab-edit" type="button" title="编辑命令" aria-label="编辑命令" :disabled="!selectedCommandId" @click="emit('edit')">
+      <button class="icon-button tab-edit" type="button" :title="t('tabs.editCommand')" :aria-label="t('tabs.editCommand')" :disabled="!selectedCommandId" @click="emit('edit')">
         <FilePenLine :size="17" />
       </button>
-      <button class="icon-button add-command" type="button" title="添加命令" aria-label="添加命令" @click="emit('add')">
+      <button class="icon-button add-command" type="button" :title="t('tabs.addCommand')" :aria-label="t('tabs.addCommand')" @click="emit('add')">
         <Plus :size="18" />
       </button>
     </div>

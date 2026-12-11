@@ -28,6 +28,7 @@ export interface NimboSettings {
   selectedProjectId?: string
   selectedCommandByProject: Record<string, string>
   closeToTray: boolean
+  locale: 'zh-CN' | 'en-US'
 }
 
 export interface PackageScript {

@@ -17,9 +17,21 @@ const versions = {
   'src-tauri/Cargo.toml': cargoVersion,
 }
 
+const betaVersion = expectedVersion.match(/^(\d+\.\d+\.\d+)-beta\.(\d+)$/)
+if (expectedVersion.includes('-') && !betaVersion) {
+  throw new Error(`Unsupported pre-release tag ${tag}; use the format vMAJOR.MINOR.PATCH-beta.N`)
+}
+const expectedWixVersion = betaVersion
+  ? `${betaVersion[1]}.${betaVersion[2]}`
+  : expectedVersion
+const wixVersion = tauriConfig.bundle?.windows?.wix?.version
+
 const mismatches = Object.entries(versions)
   .filter(([, version]) => version !== expectedVersion)
   .map(([file, version]) => `${file}=${version ?? 'missing'}`)
+if (wixVersion !== expectedWixVersion) {
+  mismatches.push(`src-tauri/tauri.conf.json bundle.windows.wix.version=${wixVersion ?? 'missing'} (expected ${expectedWixVersion})`)
+}
 
 if (mismatches.length > 0) {
   throw new Error(`Tag ${tag} does not match app version ${expectedVersion}; found ${mismatches.join(', ')}`)

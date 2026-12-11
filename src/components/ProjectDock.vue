@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ChevronRight, Code2, FolderPlus, PanelLeftClose, Pencil, RefreshCw, Settings2, Trash2 } from '@lucide/vue'
 import { nimboApi } from '@/services/tauri'
-import codexIcon from '@/assets/editors/codex.png'
+import { localizeError } from '@/i18n/errors'
+import codexIcon from '@/assets/editors/codex.svg'
 import cursorIcon from '@/assets/editors/cursor.png'
 import vscodeIcon from '@/assets/editors/vscode.png'
 import { useProjectReorder } from '@/composables/useProjectReorder'
@@ -25,6 +27,7 @@ const emit = defineEmits<{
   addProject: []
   openSettings: []
 }>()
+const { t } = useI18n()
 
 const { draggingProjectId, pressedProjectId, dropPosition, tileStyle, startDrag, moveDrag, endDrag, cancelDrag, handleClick } =
   useProjectReorder(() => projects, (projectOrder) => emit('reorder', projectOrder))
@@ -89,7 +92,7 @@ async function scanInstalledEditors(generation = contextMenuGeneration) {
     editorScanState.value = 'ready'
   } catch (error) {
     if (generation !== contextMenuGeneration || !contextMenu.value) return
-    editorScanError.value = error instanceof Error ? error.message : String(error)
+    editorScanError.value = localizeError(error)
     editorScanState.value = 'failed'
   }
 }
@@ -137,8 +140,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="project-dock" aria-label="项目栏">
-    <nav class="project-list" aria-label="项目">
+  <aside class="project-dock" :aria-label="t('dock.projects')">
+    <nav class="project-list" :aria-label="t('dock.projects')">
       <button
         v-for="(project, index) in projects"
         :key="project.id"
@@ -175,7 +178,7 @@ onBeforeUnmount(() => {
       ref="contextMenuElement"
       class="project-context-menu"
       role="menu"
-      :aria-label="'项目菜单 ' + (projects.find((project) => project.id === contextMenu?.projectId)?.name ?? '')"
+      :aria-label="t('dock.projectMenu', { name: projects.find((project) => project.id === contextMenu?.projectId)?.name ?? '' })"
       :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }"
       @click.stop
       @keydown.esc.stop.prevent="handleContextEscape"
@@ -192,41 +195,41 @@ onBeforeUnmount(() => {
           @click="ideSubmenuOpen = true"
           @keydown.right.prevent="openIdeSubmenu"
         >
-          <Code2 :size="15" />在 IDE 中打开<ChevronRight class="context-submenu-arrow" :size="14" />
+          <Code2 :size="15" />{{ t('dock.openInIde') }}<ChevronRight class="context-submenu-arrow" :size="14" />
         </button>
-        <div v-if="ideSubmenuOpen" ref="ideSubmenuElement" class="project-context-submenu" role="menu" aria-label="选择 IDE" @click.stop @keydown.left.stop.prevent="handleContextEscape">
-          <p v-if="editorScanState === 'loading'" class="editor-menu-message" role="status">正在检测 IDE…</p>
-          <p v-else-if="editorScanState === 'failed'" class="editor-menu-message editor-menu-error" role="alert">检测失败：{{ editorScanError }}</p>
-          <p v-else-if="installedEditors.length === 0" class="editor-menu-message">未检测到 IDE</p>
+        <div v-if="ideSubmenuOpen" ref="ideSubmenuElement" class="project-context-submenu" role="menu" :aria-label="t('dock.chooseIde')" @click.stop @keydown.left.stop.prevent="handleContextEscape">
+          <p v-if="editorScanState === 'loading'" class="editor-menu-message" role="status">{{ t('dock.detectingIde') }}</p>
+          <p v-else-if="editorScanState === 'failed'" class="editor-menu-message editor-menu-error" role="alert">{{ t('dock.detectFailed', { error: editorScanError }) }}</p>
+          <p v-else-if="installedEditors.length === 0" class="editor-menu-message">{{ t('dock.noIde') }}</p>
           <button v-for="editor in installedEditors" v-else :key="editor.id" type="button" role="menuitem" class="editor-menu-option" @click="openProjectInEditor(editor.id)">
             <img class="editor-menu-icon" :src="editorIcons[editor.id]" alt="" aria-hidden="true" />
             {{ editor.name }}
           </button>
           <div class="editor-menu-divider" role="separator" />
           <button class="editor-menu-refresh" type="button" role="menuitem" :disabled="editorScanState === 'loading'" @click="scanInstalledEditors()">
-            <RefreshCw :size="13" :class="{ spinning: editorScanState === 'loading' }" />重新扫描
+            <RefreshCw :size="13" :class="{ spinning: editorScanState === 'loading' }" />{{ t('dock.rescan') }}
           </button>
         </div>
       </div>
       <div class="project-context-divider" role="separator" />
       <button type="button" role="menuitem" @click="emit('editProject', contextMenu.projectId); closeContextMenu()">
-        <Pencil :size="15" />编辑项目
+        <Pencil :size="15" />{{ t('dock.editProject') }}
       </button>
       <button class="danger" type="button" role="menuitem" @click="emit('deleteProject', contextMenu.projectId); closeContextMenu()">
-        <Trash2 :size="15" />删除项目
+        <Trash2 :size="15" />{{ t('dock.deleteProject') }}
       </button>
     </div>
-    <button class="dock-action" type="button" title="添加项目" aria-label="添加项目" @click="emit('addProject')">
+    <button class="dock-action" type="button" :title="t('dock.addProject')" :aria-label="t('dock.addProject')" @click="emit('addProject')">
       <FolderPlus :size="18" />
     </button>
-    <button class="dock-action" type="button" title="设置" aria-label="设置" @click="emit('openSettings')">
+    <button class="dock-action" type="button" :title="t('dock.settings')" :aria-label="t('dock.settings')" @click="emit('openSettings')">
       <Settings2 :size="18" />
     </button>
     <button
       class="dock-action dock-collapse"
       type="button"
-      title="缩小为置顶侧栏"
-      aria-label="缩小为置顶侧栏"
+      :title="t('dock.compactMode')"
+      :aria-label="t('dock.compactMode')"
       @click="emit('compact')"
     >
       <PanelLeftClose :size="18" />

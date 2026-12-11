@@ -1,6 +1,7 @@
 use crate::{
     editors::{self, EditorId, InstalledEditor},
     git::{self, GitBranchInfo},
+    metrics::AppResourceUsage,
     models::{
         CommandPreset, NimboSettings, PackageScript, PackageScripts, ProjectBookmark,
         SessionStatus, TerminalSession,
@@ -38,6 +39,11 @@ fn package_manager(
     } else {
         "npm"
     }
+}
+
+#[tauri::command]
+pub fn get_app_resource_usage(state: State<'_, AppState>) -> AppResourceUsage {
+    state.resource_monitor.snapshot()
 }
 
 fn is_safe_script_name(name: &str) -> bool {
@@ -418,6 +424,28 @@ pub fn set_close_to_tray(
 ) -> Result<(), String> {
     let mut settings = state.settings.lock().map_err(|_| "配置不可用")?;
     persist_settings(&app, &mut settings, |next| next.close_to_tray = enabled)
+}
+
+#[tauri::command]
+pub fn set_locale(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    locale: String,
+) -> Result<(), String> {
+    if locale != "zh-CN" && locale != "en-US" {
+        return Err("Unsupported locale".into());
+    }
+    let mut settings = state.settings.lock().map_err(|_| "配置不可用")?;
+    let menu = crate::tray_menu(&app, &locale).map_err(|error| error.to_string())?;
+    let previous_locale = settings.locale.clone();
+    persist_settings(&app, &mut settings, |next| next.locale = locale)?;
+    if let Some(tray) = app.tray_by_id("nimbo-tray") {
+        if let Err(error) = tray.set_menu(Some(menu)) {
+            let _ = persist_settings(&app, &mut settings, |next| next.locale = previous_locale);
+            return Err(error.to_string());
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]

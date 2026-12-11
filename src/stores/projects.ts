@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { nimboApi } from '@/services/tauri'
 import type { NimboSettings, ProjectBookmark } from '@/types/project'
+import { i18n } from '@/i18n'
 
 const emptySettings = (): NimboSettings => ({
   schemaVersion: 1,
@@ -9,6 +10,7 @@ const emptySettings = (): NimboSettings => ({
   projectOrder: [],
   selectedCommandByProject: {},
   closeToTray: true,
+  locale: 'zh-CN',
 })
 
 export const useProjectsStore = defineStore('projects', () => {
@@ -34,6 +36,8 @@ export const useProjectsStore = defineStore('projects', () => {
     if (!settings.value.selectedProjectId && settings.value.projectOrder[0]) {
       settings.value.selectedProjectId = settings.value.projectOrder[0]
     }
+    settings.value.locale ??= 'zh-CN'
+    i18n.global.locale.value = settings.value.locale
     initialized.value = true
   }
 
@@ -89,8 +93,21 @@ export const useProjectsStore = defineStore('projects', () => {
     settings.value.closeToTray = enabled
   }
 
+  async function setLocale(locale: 'zh-CN' | 'en-US') {
+    const previousLocale = settings.value.locale
+    settings.value.locale = locale
+    i18n.global.locale.value = locale
+    try {
+      await nimboApi.setLocale(locale)
+    } catch (error) {
+      settings.value.locale = previousLocale
+      i18n.global.locale.value = previousLocale
+      throw error
+    }
+  }
+
   return {
     settings, projects, selectedProject, selectedCommandId, initialized,
-    initialize, saveProject, deleteProject, selectProject, reorderProjects, selectCommand, setCloseToTray,
+    initialize, saveProject, deleteProject, selectProject, reorderProjects, selectCommand, setCloseToTray, setLocale,
   }
 })

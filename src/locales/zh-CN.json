@@ -1,0 +1,41 @@
+{
+  "common": {
+    "close": "关闭", "cancel": "取消", "save": "保存", "refresh": "刷新", "loading": "正在读取…",
+    "project": "项目", "command": "命令", "edit": "编辑", "add": "添加", "delete": "删除", "remove": "移除",
+    "choose": "选择", "open": "打开", "settings": "设置", "unknown": "未知"
+  },
+  "window": { "minimize": "最小化", "maximizeRestore": "最大化 / 还原", "maximizeOrRestore": "最大化或还原", "closeToTray": "关闭到托盘", "close": "关闭" },
+  "dock": {
+    "compact": "紧凑项目栏", "projects": "项目", "expand": "展开完整面板", "projectMenu": "项目菜单 {name}",
+    "openInIde": "在 IDE 中打开", "chooseIde": "选择 IDE", "detectingIde": "正在检测 IDE…", "detectFailed": "检测失败：{error}",
+    "noIde": "未检测到 IDE", "rescan": "重新扫描", "editProject": "编辑项目", "deleteProject": "删除项目",
+    "addProject": "添加项目", "settings": "设置", "compactMode": "缩小为置顶侧栏"
+  },
+  "welcome": { "eyebrow": "本地工作区", "title": "开发环境，整齐一点。", "copy": "把常用项目和启动命令放在一起。服务在后台持续运行，切换项目也会保留各自的日志。", "addFirst": "添加第一个项目", "workspace": "项目工作区", "footer": "Windows 优先 · 本地运行" },
+  "projectEditor": {
+    "eyebrow": "项目", "addTitle": "添加项目", "editTitle": "编辑项目", "name": "项目名称", "nameHint": "2–16 个字符", "namePlaceholder": "例如 Nimbo",
+    "path": "项目目录", "pathPlaceholder": "选择一个本地项目文件夹", "chooseDirectory": "选择目录", "initials": "侧栏名称", "initialsHint": "可选，2–12 个字符；空格分隔", "initialsPlaceholder": "例如 CO 多签",
+    "image": "项目图片", "imageHint": "可选，PNG / JPG / WebP，最大 2 MB", "imagePreview": "项目图片预览", "chooseImage": "选择图片", "removeImage": "移除图片",
+    "themeColor": "主题色", "paletteLabel": "选择主题色分类", "randomTitle": "从 RGB 色域生成新配色", "random": "随机 RGB", "chooseColor": "选择{name}",
+    "save": "保存项目", "selectImageType": "请选择 PNG、JPG 或 WebP 图片", "imageTooLarge": "图片不能超过 2 MB", "imageReadFailed": "图片读取失败，请重新选择",
+    "enterName": "请输入项目名称", "nameLength": "项目名称需为 2–16 个字符", "initialsLength": "侧栏名称需为 2–12 个字符", "selectPath": "请选择项目目录",
+    "chooseDirectoryTitle": "选择项目目录", "preview": "项目图标预览"
+  },
+  "palette": {
+    "common": "常用", "dopamine": "多巴胺", "red": "赤红", "vermilion": "朱红", "orange": "橙色", "amber": "琥珀黄", "yellowGreen": "黄绿", "green": "绿色", "cyan": "青色", "teal": "青蓝", "blue": "蓝色", "purple": "紫色",
+    "neonRed": "荧光红", "neonOrangeRed": "荧光橙红", "neonOrange": "荧光橙", "neonYellow": "荧光黄", "neonLime": "荧光黄绿", "neonGreen": "荧光绿", "neonCyan": "荧光青", "neonTeal": "荧光青蓝", "neonBlue": "荧光蓝", "neonPurple": "荧光紫"
+  },
+  "commandEditor": {
+    "addTitle": "添加命令", "editTitle": "编辑命令", "scripts": "package.json 脚本", "pickScript": "选择启动脚本", "rescanScripts": "重新扫描 scripts", "selectScript": "选择项目脚本", "noScripts": "没有找到项目脚本", "manualHint": "也可以在下方手动填写命令。",
+    "name": "命令名称", "namePlaceholder": "例如 dev", "line": "启动命令", "linePlaceholder": "例如 pnpm run dev", "advanced": "高级选项", "cwd": "工作目录", "cwdDefault": "默认使用项目目录", "env": "环境变量", "envHint": "每行一个 KEY=value", "save": "保存命令", "enterName": "请输入命令名称", "enterCommand": "请输入要运行的命令", "invalidEnv": "环境变量格式无效：{row}"
+  },
+  "settings": { "eyebrow": "偏好设置", "title": "设置", "language": "界面语言", "languageHint": "选择应用界面使用的语言。", "zhCN": "简体中文", "enUS": "English", "closeToTray": "关闭时最小化到托盘", "closeToTrayHint": "后台命令保持运行，可从系统托盘重新打开窗口。", "openConfig": "打开本地配置文件", "saveLanguageFailed": "保存语言设置失败，已恢复原语言。" },
+  "tabs": { "projectCommands": "项目命令", "deleteCommand": "删除命令 {name}", "deleteNamed": "删除 {name}", "editCommand": "编辑命令", "addCommand": "添加命令" },
+  "toolbar": { "start": "启动", "stop": "停止", "reload": "重新启动", "clear": "清空日志", "running": "运行中", "ready": "就绪", "starting": "正在启动", "stopping": "正在停止", "failed": "失败", "exited": "已退出", "stopped": "已停止" },
+  "branch": {
+    "loadingCurrent": "读取中…", "unavailable": "Git 不可用", "detached": "HEAD 分离状态", "stopToSwitch": "请先停止此项目中的运行命令，再切换分支", "current": "当前分支", "search": "搜索本地分支…", "stopToSwitchNotice": "请先停止此项目中的运行命令，再切换分支。", "loading": "正在读取分支…", "local": "本地分支", "worktree": "已在其他 worktree 中检出", "switching": "切换中", "noMatch": "没有匹配的本地分支", "noBranches": "此目录没有可用的本地 Git 分支", "refresh": "刷新", "currentTitle": "当前分支：{branch}"
+  },
+  "resource": { "label": "Nimbo 进程资源用量", "cpuTitle": "Nimbo 进程 CPU 使用率：{value}", "memoryTitle": "Nimbo 进程内存占用：{value}" },
+  "confirm": { "deleteProject": "删除“{name}”书签？本地文件夹不会被删除。", "deleteCommand": "删除命令“{name}”？", "stopProjectBeforeDelete": "请先停止此项目中的运行命令，再删除项目。", "stopCommandBeforeDelete": "请先停止此命令，再删除它。" },
+  "errors": { "configurationUnavailable": "配置不可用", "sessionUnavailable": "会话状态不可用", "projectNotFound": "项目不存在", "commandNotFound": "命令不存在", "sessionNotFound": "找不到该会话", "terminalClosed": "终端已关闭，请重新启动", "terminalSessionClosed": "终端会话已关闭", "emptyCommand": "启动命令不能为空", "alreadyRunning": "已有命令正在运行", "selectBranch": "请选择一个分支", "projectNameEmpty": "项目名称不能为空", "projectPathMissing": "所选项目目录不存在", "projectRunning": "项目仍有运行中的命令，请先停止后再删除", "invalidOrder": "项目顺序无效，请刷新后重试", "packageMissing": "项目目录下没有可读取的 package.json", "invalidPackageJson": "package.json 格式无效：{detail}", "stopBeforeSwitch": "请先停止此项目中的运行命令，再切换分支。", "branchMissing": "本地分支不存在：{branch}", "projectFolderInvalid": "项目目录不存在，请先检查项目配置。", "codexMissing": "未检测到 Codex 桌面客户端，请重新扫描。", "vscodeMissing": "未检测到 VS Code，请重新扫描。", "cursorMissing": "未检测到 Cursor，请重新扫描。", "codexOpenFailed": "无法打开 Codex：{detail}", "vscodeOpenFailed": "无法打开 VS Code：{detail}", "cursorOpenFailed": "无法打开 Cursor：{detail}", "ideWindowsOnly": "IDE 启动目前仅支持 Windows。", "detectCodexFailed": "无法检测 Codex 桌面客户端：{detail}", "windowsAppsUnreadable": "无法读取 Windows 已安装应用列表", "gitStartFailed": "无法启动 Git：{detail}", "gitFailed": "Git 命令失败（状态码 {detail}）", "processStopFailed": "无法终止终端进程：{detail}", "processTreeStopFailed": "无法终止终端进程树：{detail}", "workingDirectoryMissing": "工作目录不存在：{detail}", "terminalCreateFailed": "创建终端失败：{detail}", "terminalStartFailed": "启动终端失败：{detail}", "terminalReadFailed": "读取终端失败：{detail}", "terminalConnectFailed": "连接终端失败：{detail}", "terminalInputFailed": "发送终端输入失败：{detail}", "terminalResizeFailed": "调整终端尺寸失败：{detail}", "configReadFailed": "配置文件无法读取：{detail}", "configFolderInvalid": "配置目录无效", "projectNameLength": "项目名称需为 2–16 个字符", "initialsLength": "侧栏名称需为 2–12 个字符", "stopBeforePathChange": "请先停止该项目中的运行命令，再修改项目目录", "processStatusFailed": "无法确认终端进程状态：{detail}", "processTreePidFailed": "无法终止终端进程树（PID {detail}）", "processGroupFailed": "无法终止终端进程组（PID {detail}）：{detail}" }
+}
