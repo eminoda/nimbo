@@ -177,9 +177,9 @@
 | `projectEditor.selectImageType` | 请选择 PNG、JPG 或 WebP 图片 | Choose a PNG, JPG, or WebP image |
 | `projectEditor.selectPath` | 请选择项目目录 | Choose a project folder |
 | `projectEditor.themeColor` | 主题色 | Theme color |
-| `resource.cpuTitle` | Nimbo 进程 CPU 使用率：{value} | Nimbo process CPU usage: {value} |
-| `resource.label` | Nimbo 进程资源用量 | Nimbo process resource usage |
-| `resource.memoryTitle` | Nimbo 进程内存占用：{value} | Nimbo process memory usage: {value} |
+| `resource.cpuTitle` | 合计 CPU：{value}，Nimbo 主进程：{main} | Total CPU: {value}, Nimbo main process: {main} |
+| `resource.label` | Nimbo 及子进程资源用量 | Nimbo and child process resource usage |
+| `resource.memoryTitle` | 合计内存：{value}，Nimbo 主进程：{main} | Total memory: {value}, Nimbo main process: {main} |
 | `settings.closeToTray` | 关闭时最小化到托盘 | Minimize to tray on close |
 | `settings.closeToTrayHint` | 后台命令保持运行，可从系统托盘重新打开窗口。 | Commands keep running in the background. Reopen the window from the system tray. |
 | `settings.enUS` | English | English |
