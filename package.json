@@ -1,7 +1,7 @@
 {
   "name": "nimbo-terminal",
   "private": true,
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "packageManager": "pnpm@10.32.0",
   "type": "module",
   "scripts": {

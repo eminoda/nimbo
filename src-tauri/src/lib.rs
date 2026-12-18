@@ -11,8 +11,22 @@ use process::AppState;
 use tauri::{
     Manager, WindowEvent,
     menu::{Menu, MenuItem},
-    tray::TrayIconBuilder,
+    tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
 };
+
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        if let Err(error) = window.show() {
+            eprintln!("Failed to show main window: {error}");
+        }
+        if let Err(error) = window.unminimize() {
+            eprintln!("Failed to restore main window: {error}");
+        }
+        if let Err(error) = window.set_focus() {
+            eprintln!("Failed to focus main window: {error}");
+        }
+    }
+}
 
 pub(crate) fn tray_menu(
     app: &impl Manager<tauri::Wry>,
@@ -44,13 +58,20 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     let mut tray = TrayIconBuilder::with_id("nimbo-tray")
         .menu(&menu)
         .tooltip("Nimbo Terminal")
-        .on_menu_event(|app, event| match event.id.as_ref() {
-            "show" => {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if matches!(
+                event,
+                TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
                 }
+            ) {
+                show_main_window(tray.app_handle());
             }
+        })
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => show_main_window(app),
             "stop" => process::stop_all(app, &app.state::<AppState>()),
             "quit" => {
                 process::stop_all(app, &app.state::<AppState>());
